@@ -1,17 +1,12 @@
 """
 Feature engineering for the match outcome model.
 
->>> THIS IS YOUR FILE TO WRITE (Week 2). <<<
-The functions below are stubbed out with signatures, docstrings, and the
-key gotcha called out for each one. Implement them one at a time and add a
-matching test in tests/test_features.py as you go.
+Every feature for a match uses only information available before that match
+kicked off. The functions rely on `matches` being sorted chronologically and
+read each team's history before recording the current result, so neither a
+match's own result nor any later one can leak into its features.
 
-THE GOLDEN RULE FOR ALL OF THESE: every feature for a given match must only
-use information that was actually available *before that match kicked off*.
-`matches` is assumed sorted chronologically (build_matches_table() already
-sorts by date) — lean on that ordering, and never use groupby().mean() over
-a team's *entire* history including future matches, or you'll leak the
-answer into your own training data.
+build_feature_table() runs every step and returns the modeling table.
 """
 
 from collections import defaultdict, deque
@@ -21,22 +16,23 @@ import pandas as pd
 
 def add_rolling_form(matches: pd.DataFrame, window: int = 5, max_gap_days: int = 120) -> pd.DataFrame:
     """
-    Add columns for each team's form over their last `window` matches, computed
-    *before* the current match: points earned (3/1/0), goals scored, goals
-    conceded. You'll want one set for the home team and one for the away team,
-    e.g. columns like `home_form_pts`, `home_form_goals_for`,
-    `home_form_goals_against`, and the mirrored `away_*` versions.
+    Add each team's form over its last `window` matches, before the current
+    match: average points (3/1/0), goals scored and goals conceded, as
+    `home_form_*` and `away_form_*` columns.
 
-    Hint: because a team appears in the `home_team` column in some rows and
-    `away_team` in others, it's easiest to first build a long "team-perspective"
-    table (one row per team per match, regardless of home/away), compute the
-    rolling stats with `.shift(1)` before `.rolling(window)` (the shift is what
-    keeps the current match's own result out of its own rolling average), then
-    join those numbers back onto the original home/away match table.
+    A team appears in `home_team` in some rows and `away_team` in others, so
+    this builds a long table with one row per team per match, computes the
+    rolling averages there, and joins them back. `.shift(1)` before
+    `.rolling(window)` keeps the current match out of its own average.
+
+    Form restarts after a gap of more than `max_gap_days`, so a team returning
+    from a relegation doesn't inherit form from its previous spell. The
+    columns are NaN until a team has `window` matches in the current spell.
 
     Args:
         matches: chronologically-sorted match table (see clean_data.py)
         window: number of prior matches to average over
+        max_gap_days: a longer break than this starts a new spell
 
     Returns:
         matches with new form columns added
@@ -129,8 +125,9 @@ def add_head_to_head(
 def add_rest_days(matches: pd.DataFrame, max_rest_days = 14) -> pd.DataFrame:
     """
     Add `home_rest_days` / `away_rest_days`: number of days since each team's
-    previous match. Fatigue/rotation is a real factor in outcome prediction
-    and this is a cheap, honest feature to compute.
+    previous league match, as a proxy for fatigue and rotation. Capped at
+    `max_rest_days`, which is also used for a team's first match, so a summer
+    break doesn't look like extreme rest.
     """
     matches = matches.copy()
     home = pd.DataFrame({"match_id": matches.index, "date": matches["date"],
@@ -161,17 +158,13 @@ def compute_elo_ratings(
       1. Expected score for the home team:
            E_home = 1 / (1 + 10 ** ((away_rating - (home_rating + home_advantage)) / 400))
       2. Actual score: 1.0 for a home win, 0.5 for a draw, 0.0 for a home loss
-         (this is the standard chess-Elo convention of treating a draw as
-         "half a win" for both sides — think about whether that's the right
-         call for soccer, where draws are much more common than in chess, or
-         whether you want to weight it differently. Worth a sentence in your
-         README either way.)
+         (the standard chess convention, kept on purpose: see below)
       3. Update: new_home_rating = home_rating + k * (actual_score - E_home)
          and symmetrically for the away team using (1 - actual_score).
 
     Process matches in chronological order, maintaining a running
     `{team_name: rating}` dict, initialized to `initial_rating` for every
-    team the first time you see them. For each match: record the CURRENT
+    team the first time it appears. For each match: record the CURRENT
     (pre-update) ratings as that match's `home_elo`/`away_elo` features,
     THEN apply the update for the next match.
 
@@ -258,12 +251,9 @@ def add_market_implied_probs(matches: pd.DataFrame) -> pd.DataFrame:
       2. overround = sum of the three raw probs (will be > 1, e.g. ~1.05)
       3. normalized_prob_x = raw_prob_x / overround
 
-    These normalized probabilities are your BENCHMARK — the number your
-    model's predictions need to beat (or come close to) in Week 3. It's
-    fine, and expected, to also feed them in as model features — just be
-    explicit in your write-up about the difference between "using the
-    market as an input feature" vs "using the market as the baseline to
-    beat", since those are different experiments.
+    These probabilities are the benchmark the models are compared against.
+    They are deliberately not model features: a model fed the market's own
+    forecast couldn't show how close it gets to that forecast independently.
     """
     matches = matches.copy()
     raw_home = 1 / matches["odds_home"]
@@ -279,8 +269,7 @@ def add_market_implied_probs(matches: pd.DataFrame) -> pd.DataFrame:
 # Columns that identify a match, kept for splitting and analysis (not features).
 ID_COLUMNS = ["date", "season", "home_team", "away_team"]
 TARGET_COLUMN = "result"
-# Market-implied probabilities: the benchmark to beat. Whether they ALSO go in
-# as model features is a separate Week 3 experiment, so they're kept apart.
+# Market-implied probabilities: the benchmark to beat, never model features.
 MARKET_COLUMNS = ["prob_home", "prob_draw", "prob_away"]
 FEATURE_COLUMNS = [
     "home_form_pts", "home_form_goals_for", "home_form_goals_against",

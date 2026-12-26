@@ -5,9 +5,8 @@ from football-data.co.uk.
 Data source: https://www.football-data.co.uk/englandm.php
 Free, no API key required. Each file covers one season of one league.
 
-NOTE: football-data.co.uk is blocked from Anthropic's cloud sandbox egress
-proxy, so this script needs to be run from your own machine (or anywhere
-with normal internet access), not inside the Claude cloud container.
+The season files are already committed under data/raw/, and existing files are
+skipped, so this is only needed to add a season or refetch a deleted file.
 
 Usage:
     python -m src.data.download_data
@@ -22,7 +21,7 @@ import requests
 BASE_URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
 
 # League codes on football-data.co.uk. E0 = English Premier League.
-# (Feel free to add more, e.g. E1 = Championship, SP1 = La Liga, D1 = Bundesliga)
+# Others include E1 = Championship, SP1 = La Liga, D1 = Bundesliga.
 LEAGUE_CODE = "E0"
 
 # Season codes are two two-digit years concatenated, e.g. "2425" = 2024-25.

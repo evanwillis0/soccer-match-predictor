@@ -1,7 +1,6 @@
 """
 Tests for src/models/ — the evaluation helpers and the chronological split.
-Same pattern as test_features.py: tiny hand-made inputs with answers you can
-check by hand.
+Same pattern as test_features.py: tiny inputs with answers worked out by hand.
 """
 
 import math

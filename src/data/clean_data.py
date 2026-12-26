@@ -20,8 +20,7 @@ PROCESSED_DIR = Path(__file__).resolve().parents[2] / "data" / "processed"
 
 # Raw column -> clean column name. Only columns present in every season file
 # we care about; older seasons have fewer stat columns than recent ones, so
-# keep this list conservative. Extend it later if you want more (e.g. HY/AY
-# for cards) once you've checked which seasons actually have them.
+# this list is deliberately conservative.
 COLUMN_MAP = {
     "Date": "date",
     "HomeTeam": "home_team",
@@ -90,10 +89,8 @@ def build_matches_table() -> pd.DataFrame:
 
     matches = matches.sort_values("date").reset_index(drop=True)
 
-    # TODO(evan): if you spot inconsistent team naming across seasons when you
-    # do EDA (e.g. a club renamed/promoted under a slightly different string),
-    # add a normalization map here. football-data.co.uk is usually consistent
-    # for EPL, but worth checking when a team's row count looks off.
+    # No team-name normalization needed: every club is spelled the same way in
+    # all 11 seasons (checked by listing the distinct names).
 
     return matches
 

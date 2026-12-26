@@ -1,5 +1,5 @@
 """
-Follow-up analysis behind the README: how far can the Week 3 results be
+Follow-up analysis behind the README: how far can the model results be
 trusted, and where does the signal come from?
 
     1. Test-season differences with 95% paired bootstrap intervals.

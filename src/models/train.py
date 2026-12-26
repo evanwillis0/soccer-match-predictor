@@ -1,5 +1,5 @@
 """
-Model training for the match outcome predictor (Week 3).
+Model training for the match outcome predictor.
 
 Target: `result` (H/D/A), a 3-class classification problem.
 
