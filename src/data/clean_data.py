@@ -35,8 +35,10 @@ COLUMN_MAP = {
     "AST": "away_shots_target",
     "HC": "home_corners",
     "AC": "away_corners",
-    # Bet365 closing odds — the most consistently-present bookmaker across
-    # seasons on football-data.co.uk. This is our "market benchmark".
+    # Bet365 pre-closing odds (collected Friday / Tuesday afternoon; closing
+    # odds are the B365C* columns, only available from 2019-20). Bet365 is the
+    # most consistently-present bookmaker across seasons on
+    # football-data.co.uk. This is our "market benchmark".
     "B365H": "odds_home",
     "B365D": "odds_draw",
     "B365A": "odds_away",

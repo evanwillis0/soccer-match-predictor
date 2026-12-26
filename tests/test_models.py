@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.models import analysis
+from src.models.analysis import leak_elo
 from src.models.evaluate import (
     confusion_table,
     encode_result,
@@ -96,3 +98,27 @@ def test_chronological_split_rejects_overlapping_seasons():
         chronological_split(
             table, train_seasons=("2024-25",), val_season="2023-24", test_season="2025-26"
         )
+
+
+def test_leak_elo_moves_ratings_toward_the_result():
+    # Equal effective ratings (away 60 higher cancels home advantage), so the
+    # expected score is 0.5 and a home win shifts each rating by k / 2 = 10.
+    table = pd.DataFrame({"home_elo": [1500.0], "away_elo": [1560.0], "result": ["H"]})
+    leaked = leak_elo(table)
+    assert leaked["home_elo"].iloc[0] == pytest.approx(1510.0)
+    assert leaked["away_elo"].iloc[0] == pytest.approx(1550.0)
+
+
+def test_walk_forward_only_trains_on_earlier_seasons(monkeypatch):
+    seen = []
+
+    def fake_predictions(past, current):
+        seen.append((list(past["season"]), list(current["season"])))
+        return {"Baseline": np.full((len(current), 3), 1 / 3)}
+
+    monkeypatch.setattr(analysis, "all_predictions", fake_predictions)
+    table = pd.DataFrame({"season": ["2019-20", "2016-17", "2018-19", "2017-18"], "result": list("HDAH")})
+    by_season, pooled, y = analysis.walk_forward(table)
+    assert [current for _, current in seen] == [["2019-20"]]
+    assert sorted(seen[0][0]) == ["2016-17", "2017-18", "2018-19"]
+    assert len(pooled["Baseline"]) == len(y) == 1
