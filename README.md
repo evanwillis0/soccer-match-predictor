@@ -42,7 +42,8 @@ soccer-match-predictor/
 │   ├── data/            # download + clean scripts
 │   ├── features/         # feature engineering (form, rest, Elo, head-to-head, market probs)
 │   └── models/            # training + evaluation
-├── tests/                # pytest — mainly leakage checks on the features
+├── models/               # best_model.pkl, written by src/models/train.py (git-ignored)
+├── tests/                # pytest — leakage checks on the features, plus split/metric checks
 ├── app/                  # Week 4: FastAPI + Streamlit demo
 └── requirements.txt
 ```
@@ -64,23 +65,68 @@ pip install -r requirements.txt
       history, rest days, a from-scratch Elo rating system, and
       market-implied probabilities (`src/features/build_features.py`),
       with Elo settings tuned in `notebooks/02_elo_tuning.ipynb`
-- [ ] **Week 3 — Modeling:** chronological train/val/test split; baselines
+- [x] **Week 3 — Modeling:** chronological train/val/test split; baselines
       (majority class, market odds); logistic regression → random forest →
-      XGBoost, evaluated on accuracy and log loss (`src/models/`)
+      XGBoost, evaluated on accuracy and log loss (`src/models/`, run with
+      `python -m src.models.train`)
 - [ ] **Week 4 — Deployment:** FastAPI prediction endpoint + Streamlit demo,
       deployed live (`app/`)
 
 ## Results
 
-*(fill in once Week 3 is done)*
+Trained on 2016-17 to 2023-24, settings chosen on 2024-25, then refit on
+2016-17 to 2024-25 and scored **once** on the held-out 2025-26 season
+(380 matches). Log loss is the main metric (lower is better).
+
+| Model                       | Accuracy | Log loss | Gap closed |
+|------------------------------|----------|----------|------------|
+| Majority class baseline      | 42.6%    | 1.0851   | 0%         |
+| Market (bookmaker odds)      | 48.9%    | 1.0185   | 100%       |
+| Logistic regression          | 48.4%    | 1.0384   | 70%        |
+| Random forest                | 47.6%    | 1.0420   | 65%        |
+| XGBoost                      | 46.3%    | 1.0505   | 52%        |
+
+"Gap closed" is how much of the log-loss distance between always guessing
+the training-set outcome rates and the market each model covers.
+
+**The market wins, as expected.** The best model, logistic regression,
+closes about 70% of the gap and gets within half a point of the market's
+accuracy, but it's still 0.020 behind on log loss. That's the honest
+result: the bookmakers price in team news, injuries, lineups and much more
+than a public table of past results can show.
+
+What the numbers say:
+
+- **The simplest model won.** Logistic regression had the best log loss of
+  the three models on both validation (2024-25) and test, though the tree
+  models edged it on validation accuracy. With ~3,000 training
+  matches and 11 mostly smooth features, the extra flexibility of tree models
+  mostly fits noise. Elo does most of the work: its standardized
+  coefficients (0.3 to 0.45) are roughly three times bigger than any form
+  feature's (0.15 at most).
+- **Nobody predicts draws, not even the market.** In both confusion
+  matrices the draw column is empty: a draw is rarely the single most likely
+  outcome of a match, even though about 1 in 4 matches end level. Draws
+  still count through log loss: the model gives a draw 23% on average
+  (from 11% in mismatches up to 31% in even games), close to the market's 24%.
+- **2025-26 was a harder season to call than 2024-25.** The market's own
+  accuracy dropped from 54.0% to 48.9%, and every model dropped with it.
+  Logistic regression came out on top in both seasons.
+
+Validation season (2024-25), models trained on 2016-17 to 2023-24:
 
 | Model                       | Accuracy | Log loss |
 |------------------------------|----------|----------|
-| Majority class baseline      | TBD      | TBD      |
-| Market (bookmaker odds)      | TBD      | TBD      |
-| Logistic regression          | TBD      | TBD      |
-| Random forest                | TBD      | TBD      |
-| XGBoost                      | TBD      | TBD      |
+| Majority class baseline      | 40.8%    | 1.0818   |
+| Market (bookmaker odds)      | 54.0%    | 0.9708   |
+| Logistic regression          | 51.8%    | 0.9834   |
+| Random forest                | 52.6%    | 0.9925   |
+| XGBoost                      | 52.6%    | 0.9891   |
+
+Settings, each picked from a small grid by validation log loss: logistic
+regression `C=0.1` (with feature scaling fit on training rows only),
+random forest 500 trees with `min_samples_leaf=20`, XGBoost
+`max_depth=3`, 100 trees, learning rate 0.05.
 
 ## Features
 
@@ -157,10 +203,30 @@ post-match Elo (validated on 2024-25):
 
 The leaked number considered the Elo of the teams after the match to predict the match itself between the two, so it was inherently more accurate because it already knew the Elo change after the match. The small size of the gain makes the leaks seem less important, which can make them hard to catch as an error since it's not a big difference, making them dangerous. 
 
-## Hypotheses to test (Week 3)
+## Hypotheses tested (Week 3)
 
-- **Head-to-head matters most between evenly matched teams.** 
+- **Head-to-head matters most between evenly matched teams.**
   If two teams are of similar Elo, then head-to-head matters most in predicting the outcome, as it relatively compares the teams' match histories rather than comparing them to the league as a whole using the Elo system. The plan is to train each model twice, with and without `h2h_pts`, on the training seasons, then compare log loss on the validation season, broken down by Elo gap (close vs lopsided matches). If the hypothesis holds, the gain should concentrate in close matches and be larger for random forest and XGBoost than for logistic regression, because tree models can learn "H2H matters when Elo is close" on their own.
+
+  *Result: not supported.* "Close" means an Elo gap under 105 points, the
+  median gap in the training seasons (169 of the 380 validation matches).
+  Change in validation log loss from adding `h2h_pts` (negative = it helped),
+  with 95% bootstrap intervals:
+
+  | Model | Close matches | Lopsided matches |
+  |---|---|---|
+  | Logistic regression | +0.003 (−0.002 to +0.007) | −0.001 (−0.003 to +0.002) |
+  | Random forest | −0.001 (−0.010 to +0.008) | −0.006 (−0.014 to +0.002) |
+  | XGBoost | +0.005 (−0.003 to +0.013) | −0.001 (−0.007 to +0.007) |
+
+  Every interval includes zero, so head-to-head adds nothing measurable once
+  Elo and form are in the model. Where there's any hint of a pattern it goes
+  the wrong way: the gain is in lopsided matches, and in close matches
+  `h2h_pts` slightly hurts two of the three models. The likely reason is that
+  the last five meetings mostly repeat what Elo already knows (strong teams
+  beat weak ones), and in close matches five games are too few to beat the
+  noise. One season is a small sample, so this is "no evidence for", not
+  proof against. `h2h_pts` stays in the model since it doesn't hurt overall.
 
 ## Live demo
 
