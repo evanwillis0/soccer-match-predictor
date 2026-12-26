@@ -1,18 +1,10 @@
-# Week 4: deployment
+# Deployment (planned)
 
-This folder is where the FastAPI endpoint + Streamlit demo will live once
-you have a trained model saved at `models/best_model.pkl` (Week 3 done).
+The FastAPI endpoint and Streamlit demo will live here. Nothing is built yet.
 
-Planned layout:
-- `api.py` — FastAPI app with a `/predict` endpoint: takes `home_team`,
-  `away_team`, `date` and returns win/draw/loss probabilities from the
-  saved model (you'll need to recompute that match's features — form,
-  Elo, etc. — as of `date`, using the same functions from
-  `src/features/build_features.py`, not retrain anything).
-- `streamlit_app.py` — a small UI on top of the API (or calling the
-  prediction function directly): two team dropdowns, a predicted
-  probability bar chart, and — nice touch — the actual market odds for
-  that fixture shown side by side if you have them, so a visitor can see
-  your model vs. the bookmaker at a glance.
-
-Left empty intentionally until Week 3 is done — come back to this then.
+- `api.py`: a `/predict` endpoint that takes `home_team`, `away_team` and `date`
+  and returns home win, draw and away win probabilities. It will load
+  `models/best_model.pkl` and compute the match's features as of `date` with the
+  same functions used in training (`src/features/build_features.py`).
+- `streamlit_app.py`: two team dropdowns and a probability chart, with the
+  bookmaker's odds alongside when they're available.

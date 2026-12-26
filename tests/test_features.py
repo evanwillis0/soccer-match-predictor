@@ -1,12 +1,9 @@
 """
 Tests for src/features/build_features.py.
 
-One test (test_add_market_implied_probs) is written out fully as a worked
-example of the pattern: build a tiny synthetic DataFrame with known inputs,
-call the function, assert on hand-calculated expected outputs. Use the same
-pattern for the rest as you implement each function — testing on a handful
-of rows you can verify by hand is much faster to debug than testing on the
-full dataset.
+Each test builds a tiny synthetic table and checks the output against values
+worked out by hand. Several exist specifically to catch leakage: a match's own
+result must never influence its features.
 
 Run with: pytest
 """
