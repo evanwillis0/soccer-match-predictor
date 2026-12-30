@@ -1,5 +1,8 @@
 # Soccer Match Outcome Predictor
 
+**[Try the live demo](https://evanwillis0.github.io/soccer-match-predictor/)**: pick two
+teams for a prediction, or replay the 2025-26 season against the bookmaker.
+
 Predicts English Premier League results (home win, draw or away win) from past
 results alone, and measures the predictions against bookmaker odds.
 
@@ -11,11 +14,9 @@ scratch for this project.
 
 ![Log loss by season for the baseline, the model and the market](docs/figures/walk_forward.png)
 
-**Status:** data, features and modeling are done. A live demo (FastAPI +
-Streamlit) is next.
-
 **Contents:** [Results](#results) · [What I learned](#what-i-learned) ·
-[How it works](#how-it-works) · [Design decisions](#design-decisions) ·
+[How it works](#how-it-works) · [Demo and API](#demo-and-api) ·
+[Design decisions](#design-decisions) ·
 [Limitations](#limitations-and-next-steps) · [Run it](#run-it)
 
 ## Why this project
@@ -136,6 +137,7 @@ flowchart LR
     E --> F[Tune and select on 2024-25]
     F --> G[Test on 2025-26]
     D -->|benchmark only| G
+    G --> H[Demo site and API]
 ```
 
 ### Data
@@ -172,6 +174,33 @@ expected = 1 / (1 + 10 ^ ((away − (home + 60)) / 400))
 Afterwards both ratings move by `20 × (actual − expected)`, where a win counts as
 1, a draw as 0.5 and a loss as 0. Beating a stronger team moves a rating more than
 beating a weaker one.
+
+## Demo and API
+
+[![The demo site predicting Liverpool against Manchester City](docs/figures/demo.png)](https://evanwillis0.github.io/soccer-match-predictor/)
+
+**The [demo site](https://evanwillis0.github.io/soccer-match-predictor/) is static.**
+There are only 380 possible pairings of 20 teams, so `src/models/export_site.py`
+predicts them all ahead of time and the page looks them up. It loads immediately,
+costs nothing to host and can't go down with a server. It uses the same model that
+was scored on 2025-26, not one retrained on that season. Ratings and form are as of
+May 2026.
+
+**The API** (`app/api.py`, FastAPI) computes predictions on request and runs locally:
+
+```bash
+uvicorn app.api:app --reload        # interactive docs at http://127.0.0.1:8000/docs
+curl "http://127.0.0.1:8000/predict?home_team=Arsenal&away_team=Chelsea&date=2026-01-10"
+```
+
+With a `date`, it uses only matches played before that day. The model isn't
+retrained, so dates before 2025-26 fall inside its training data.
+
+**Both reuse the training features.** A fixture is added to the match table as a
+placeholder row and run through the same `build_feature_table()` used in training.
+Tests check that a past match gets exactly the features it had in the training table,
+that changing later results can't change a prediction, and that the site's data still
+matches the model.
 
 ## Design decisions
 
@@ -259,11 +288,10 @@ protection has to be in the code:
 
 **Next steps**
 
-1. Serve predictions through FastAPI with a Streamlit front end.
-2. Recalibrate the probabilities to fix the overconfidence on favorites.
-3. Compare the Elo-only model with the full one on 2026-27, which no decision has
+1. Recalibrate the probabilities to fix the overconfidence on favorites.
+2. Compare the Elo-only model with the full one on 2026-27, which no decision has
    touched. If it holds up, ship the simpler model.
-4. Add rolling shots and shots on target. They are already in the data and may say
+3. Add rolling shots and shots on target. They are already in the data and may say
    more about performance than goals do.
 
 ## Run it
@@ -278,7 +306,8 @@ pip install -r requirements.txt
 python -m src.data.clean_data        # build data/processed/matches.csv
 python -m src.models.train           # tune, compare, test, save the best model
 python -m src.models.analysis        # intervals, walk-forward, ablation, figures
-python -m pytest                     # 27 tests
+python -m src.models.export_site     # refresh the demo site's data
+python -m pytest                     # 37 tests
 ```
 
 `train` and `analysis` run in under a minute and print the results tables above. The
@@ -288,7 +317,8 @@ On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 
 ```
 ├── data/raw/                  season CSVs from football-data.co.uk
-├── docs/figures/              charts used in this README
+├── app/api.py                 prediction API
+├── docs/                      demo site (GitHub Pages) and README figures
 ├── notebooks/
 │   ├── 01_eda.ipynb           outcome rates, home advantage, market calibration
 │   └── 02_elo_tuning.ipynb    grid search for the Elo settings
@@ -298,7 +328,8 @@ On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 │   └── models/
 │       ├── train.py           splits, baselines, tuning, final test
 │       ├── evaluate.py        metrics, bootstrap intervals
-│       └── analysis.py        walk-forward, ablation, leakage demo, figures
-├── tests/                     leakage, feature math, splits and metrics
-└── app/                       API and demo (next)
+│       ├── analysis.py        walk-forward, ablation, leakage demo, figures
+│       ├── predict.py         one fixture, as of a given date
+│       └── export_site.py     predictions for the demo site
+└── tests/                     leakage, feature math, metrics, API and site data
 ```
