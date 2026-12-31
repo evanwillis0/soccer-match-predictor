@@ -8,10 +8,10 @@
 <meta property="og:title" content="Premier League Match Predictor">
 <meta property="og:description" content="Win, draw and loss probabilities from past results alone, tested against the bookmaker over a full season.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f4a38'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c8102e' stroke='%2315171c' stroke-linejoin='round' d='M7 4h2.300Q12 7.400 14.700 4H17l5.500 4.500-3 4L17 10.600V21H7V10.600L4.500 12.500l-3-4z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@900&family=Sofia+Sans:wght@400..800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,31 +22,31 @@
 
 <main>
   <section class="intro">
-    <p>Pick two teams to see each side’s chance of winning. The model learned from ten seasons of results, 2016-17 to 2025-26, and follows this season’s results as they come in. It never sees betting odds, so I could test it against the bookmaker.</p>
+    <p>Pick two teams to see each side’s chance of winning, based on past results and no betting odds.</p>
   </section>
 
-  <section class="coupon" aria-label="Match prediction">
+  <section aria-label="Match prediction">
     <form id="picker" class="picker">
-      <div class="field">
-        <label for="home">Home team</label>
+      <div class="pick-team">
+        <label for="home">Home</label>
+        <span id="home-shirt"></span>
         <select id="home" disabled></select>
       </div>
-      <button type="button" id="swap" disabled>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>Swap</span>
+      <button type="button" id="swap" aria-label="Swap home and away" title="Swap home and away" disabled>
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <div class="field">
-        <label for="away">Away team</label>
+      <div class="pick-team">
+        <label for="away">Away</label>
+        <span id="away-shirt"></span>
         <select id="away" disabled></select>
       </div>
     </form>
-
     <div id="forecast" aria-live="polite"><p class="status">Loading predictions…</p></div>
   </section>
 
   <section class="season" aria-labelledby="season-title">
     <h2 id="season-title">How it compares with the bookmaker</h2>
-    <div class="filters">
+    <div class="season-choice">
       <div class="field">
         <label for="season-filter">Season</label>
         <select id="season-filter" disabled></select>
@@ -92,12 +92,12 @@
       <tbody id="replay-rows"></tbody>
     </table>
     <button type="button" id="more" hidden>Show more matches</button>
-    <p class="fine"><b>1</b> is a home win, <b>X</b> a draw and <b>2</b> an away win, as on a pools coupon. Numbers are percentages. The shaded box is each forecast’s top pick, and the outlined box is what happened.</p>
+    <p class="fine">1 is a home win, X a draw and 2 an away win. Numbers are percentages. The shaded box is each forecast’s top pick, and the outlined box is what happened.</p>
   </section>
 
   <section class="about">
     <h2>How it works</h2>
-    <p>Every team carries an Elo rating that moves after each match: beating a strong side earns more than beating a weak one. A logistic regression turns the two ratings, recent form, rest days and past meetings into three probabilities. Everything it uses was known before kickoff.</p>
+    <p>The model learned from ten seasons of results, <span class="season-name">2016-17</span> to <span class="season-name">2025-26</span>. Every team carries an Elo rating that moves after each match, and beating a strong side earns more than beating a weak one. A logistic regression turns the two ratings, recent form, rest days and past meetings into three probabilities. Everything it uses was known before kickoff.</p>
     <p>I compared it with a random forest and XGBoost, which fit past seasons more closely but didn’t predict new ones any better. The <a href="https://github.com/evanwillis0/soccer-match-predictor#readme">README</a> covers those results, the experiments that didn’t work and the known weak spots.</p>
     <p>The same predictions are available from a <a href="https://github.com/evanwillis0/soccer-match-predictor/blob/main/app/api.py">FastAPI service</a> in the repo, which can also predict a match as of a past date.</p>
   </section>
@@ -106,6 +106,7 @@
 <footer>
   <p>Match results and Bet365 odds from <a href="https://www.football-data.co.uk">football-data.co.uk</a>. A portfolio project, not betting advice.</p>
 </footer>
+<script src="kits.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

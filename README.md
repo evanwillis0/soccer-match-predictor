@@ -200,7 +200,7 @@ beating a weaker one.
 
 ## Demo and API
 
-[![The demo site predicting Liverpool against Manchester City](docs/figures/demo.png)](https://evanwillis0.github.io/soccer-match-predictor/)
+[![The demo site predicting Newcastle against Arsenal, each side shown in its kit colors](docs/figures/demo.png)](https://evanwillis0.github.io/soccer-match-predictor/)
 
 **The [demo site](https://evanwillis0.github.io/soccer-match-predictor/) is static.**
 There are only 380 possible pairings of 20 teams, so `src/models/export_site.py`
