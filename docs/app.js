@@ -93,6 +93,8 @@ function showForecast() {
   });
   $("home-shirt").replaceChildren(shirt(home));
   $("away-shirt").replaceChildren(shirt(away));
+  $("home-name").textContent = fullName(home);
+  $("away-name").textContent = fullName(away);
 
   const reverse = percents(data.matchups[away][home]);
   document.querySelector(".reading").textContent =
