@@ -1,5 +1,5 @@
 """
-Predict a single fixture as of a given date, with the saved model.
+Predict a single fixture as of a given date, with the live model.
 
 The fixture is inserted into the match table as a placeholder row and run
 through the same build_feature_table() used in training, so there is no
@@ -20,7 +20,7 @@ import pandas as pd
 
 from src.features.build_features import WARMUP_SEASONS, build_feature_table
 from src.models.evaluate import predict_probs
-from src.models.train import MATCHES_PATH, MODEL_PATH
+from src.models.train import LIVE_MODEL_PATH, MATCHES_PATH
 
 DEFAULT_DAYS_AHEAD = 7
 
@@ -30,7 +30,7 @@ def load_matches(path: Path = MATCHES_PATH) -> pd.DataFrame:
     return pd.read_csv(path, parse_dates=["date"])
 
 
-def load_model(path: Path = MODEL_PATH) -> dict:
+def load_model(path: Path = LIVE_MODEL_PATH) -> dict:
     """Read the saved model bundle (written by src.models.train)."""
     return joblib.load(path)
 

@@ -87,10 +87,10 @@ def build_matches_table() -> pd.DataFrame:
     matches["home_goals"] = matches["home_goals"].astype(int)
     matches["away_goals"] = matches["away_goals"].astype(int)
 
-    matches = matches.sort_values("date").reset_index(drop=True)
+    matches = matches.sort_values("date", kind="stable").reset_index(drop=True)
 
     # No team-name normalization needed: every club is spelled the same way in
-    # all 11 seasons (checked by listing the distinct names).
+    # all 12 seasons (checked by listing the distinct names).
 
     return matches
 

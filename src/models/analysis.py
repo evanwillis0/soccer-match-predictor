@@ -38,6 +38,7 @@ from src.models.evaluate import (
 )
 from src.models.train import (
     PROJECT_ROOT,
+    TEST_SEASON,
     chronological_split,
     load_feature_table,
     majority_probs,
@@ -50,8 +51,8 @@ FIGURE_DIR = PROJECT_ROOT / "docs" / "figures"
 # The settings train.py selects on the validation season.
 CHOSEN_PARAMS = {
     "Logistic regression": {"C": 0.1},
-    "Random forest": {"min_samples_leaf": 20, "max_depth": None},
-    "XGBoost": {"max_depth": 3, "n_estimators": 100},
+    "Random forest": {"min_samples_leaf": 20, "max_depth": 6},
+    "XGBoost": {"max_depth": 4, "n_estimators": 100},
 }
 ELO = ["home_elo", "away_elo"]
 FORM = [c for c in FEATURE_COLUMNS if "form" in c]
@@ -81,7 +82,7 @@ def walk_forward(table: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, np.ndarra
 
     Returns per-season log loss, the pooled predictions, and pooled outcomes.
     """
-    seasons = sorted(table["season"].unique())
+    seasons = sorted(s for s in table["season"].unique() if s <= TEST_SEASON)  # complete seasons only
     rows, pooled, outcomes = {}, {}, []
     for i in range(MIN_TRAIN_SEASONS, len(seasons)):
         past, current = table[table["season"].isin(seasons[:i])], table[table["season"] == seasons[i]]

@@ -12,6 +12,7 @@ const fullName = (team) => FULL_NAMES[team] ?? team;
 
 let data;
 let shown = PAGE;
+let season; // the season being replayed: { summary, replay, trained_through }
 
 // Whole-number percentages that always add up to 100.
 function percents(probs) {
@@ -21,6 +22,9 @@ function percents(probs) {
   return out;
 }
 const topIndex = (probs) => probs.indexOf(Math.max(...probs));
+
+const longDate = (iso) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -58,8 +62,7 @@ function buildForecast() {
     el("table", { className: "facts" }),
     el("p", { className: "fine", id: "asof" }),
   );
-  const day = new Date(data.data_through).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  $("asof").textContent = `Ratings and form are from the end of the ${data.season} season (${day}), so they don’t include this season’s results or transfers. The per-game numbers cover each team’s last five league games. The model also uses the last five meetings and assumes both teams have had a week’s rest.`;
+  $("asof").textContent = `Ratings and form include results up to ${longDate(data.data_through)}. The per-game numbers cover each team’s last five league games. The model also uses the last five meetings and assumes both teams have had a week’s rest.`;
 }
 
 function showForecast() {
@@ -130,13 +133,13 @@ function startMatchup() {
   showForecast();
 }
 
-/* ---- Test season replay ---- */
+/* ---- Past forecasts ---- */
 
 function showSummary() {
   const rows = [["Bookmaker (Bet365)", "market"], ["This model", "model"], ["Always the same guess", "baseline"]];
-  const total = data.replay.length;
+  const total = season.replay.length;
   $("summary").replaceChildren(...rows.map(([name, key]) => {
-    const s = data.summary[key];
+    const s = season.summary[key];
     return el("tr", { className: key === "model" ? "us" : "" },
       el("th", { scope: "row", textContent: name }),
       el("td", { textContent: `${s.correct} of ${total} (${(s.accuracy * 100).toFixed(1)}%)` }),
@@ -146,7 +149,8 @@ function showSummary() {
 
 function selectedMatches() {
   const team = $("team-filter").value, view = $("view-filter").value;
-  let rows = data.replay.filter((m) => !team || m.home === team || m.away === team);
+  let rows = season.replay.filter((m) => !team || m.home === team || m.away === team);
+  if (view !== "shock") rows.reverse(); // stored oldest first
   if (view === "disagree") rows = rows.filter((m) => topIndex(m.model) !== topIndex(m.market));
   if (view === "shock") {
     const given = (m) => m.model[OUTCOMES.indexOf(m.result)];
@@ -188,16 +192,34 @@ function showReplay() {
   $("more").hidden = shown >= rows.length;
 }
 
-function startReplay() {
+function showSeason() {
+  const name = $("season-filter").value;
+  season = data.seasons[name];
+  const learned = `The model used here learned only from seasons up to ${season.trained_through}.`;
+  $("season-note").textContent = name === data.season
+    ? `${season.replay.length} matches so far. ${learned} I worked these forecasts out afterwards, but each one uses only results from before that match. It’s still a small sample, so the gap to the bookmaker could easily change.`
+    : `A full season of ${season.replay.length} matches. ${learned} The bookmaker is a tough benchmark, and it came out slightly ahead.`;
   showSummary();
-  const teams = Object.keys(data.teams).sort((a, b) => fullName(a).localeCompare(fullName(b)));
+
+  const teams = [...new Set(season.replay.map((m) => m.home))].sort((a, b) => fullName(a).localeCompare(fullName(b)));
+  const kept = $("team-filter").value;
+  $("team-filter").replaceChildren(el("option", { value: "", textContent: "All teams" }));
   fillTeams($("team-filter"), teams);
-  $("view-filter").disabled = false;
+  $("team-filter").value = teams.includes(kept) ? kept : "";
+  shown = PAGE;
+  showReplay();
+}
+
+function startReplay() {
+  $("season-filter").append(...Object.keys(data.seasons).map((name) =>
+    el("option", { value: name, textContent: name === data.season ? `${name} so far` : name })));
+  $("season-filter").disabled = $("view-filter").disabled = false;
+  $("season-filter").addEventListener("change", showSeason);
   for (const id of ["team-filter", "view-filter"]) {
     $(id).addEventListener("change", () => { shown = PAGE; showReplay(); });
   }
   $("more").addEventListener("click", () => { shown += 20; showReplay(); });
-  showReplay();
+  showSeason();
 }
 
 fetch("data.json")

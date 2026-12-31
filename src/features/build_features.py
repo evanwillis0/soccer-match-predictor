@@ -312,7 +312,7 @@ def build_feature_table(
         ValueError: if any feature is still missing after filling, so a
             future change can't silently slip NaNs into the model.
     """
-    matches = matches.sort_values("date").reset_index(drop=True)
+    matches = matches.sort_values("date", kind="stable").reset_index(drop=True)
 
     features = add_market_implied_probs(matches)
     features = add_rolling_form(features)
