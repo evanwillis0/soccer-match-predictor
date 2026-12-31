@@ -30,15 +30,15 @@
       <div class="pick-team">
         <label for="home">Home</label>
         <span id="home-shirt"></span>
-        <select id="home" disabled></select>
+        <div class="team-box"><span id="home-name" class="team-name" aria-hidden="true"></span><select id="home" disabled></select></div>
       </div>
       <button type="button" id="swap" aria-label="Swap home and away" title="Swap home and away" disabled>
-        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="pick-team">
         <label for="away">Away</label>
         <span id="away-shirt"></span>
-        <select id="away" disabled></select>
+        <div class="team-box"><span id="away-name" class="team-name" aria-hidden="true"></span><select id="away" disabled></select></div>
       </div>
     </form>
     <div id="forecast" aria-live="polite"><p class="status">Loading predictions…</p></div>
