@@ -32,6 +32,10 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// Keep season names like 2025-26 on one line.
+const withSeasons = (text) => text.split(/(\d{4}-\d{2})/).map((part, i) =>
+  i % 2 ? el("span", { className: "season-name", textContent: part }) : part);
+
 function fillTeams(select, teams) {
   select.append(...teams.map((t) => el("option", { value: t, textContent: fullName(t) })));
   select.disabled = false;
@@ -54,49 +58,64 @@ function ratingNote(home, away) {
 }
 
 function buildForecast() {
-  const outcomes = OUTCOMES.map(() =>
-    el("div", { className: "outcome" }, el("div", { className: "box" }), el("p")));
+  const panels = OUTCOMES.map(() => el("div", { className: "panel" },
+    el("div", { className: "measure" }, el("p", { className: "who" }), el("p", { className: "chance" }))));
   $("forecast").replaceChildren(
-    el("div", { className: "bar" }, ...outcomes),
-    el("p", { className: "reading" }),
-    el("table", { className: "facts" }),
-    el("p", { className: "fine", id: "asof" }),
-  );
+    el("div", { className: "cloth" }, ...panels),
+    el("div", { className: "detail" },
+      el("p", { className: "reading" }),
+      el("table", { className: "facts" }),
+      el("p", { className: "fine", id: "asof" })));
   $("asof").textContent = `Ratings and form include results up to ${longDate(data.data_through)}. The per-game numbers cover each team’s last five league games. The model also uses the last five meetings and assumes both teams have had a week’s rest.`;
+}
+
+// Dress a panel in a club's colors. The draw belongs to nobody, so it stays gray.
+function dress(panel, team) {
+  const kit = team ? kitOf(team) : {};
+  for (const key of ["a", "b", "on"]) {
+    if (kit[key]) panel.style.setProperty(`--${key}`, kit[key]);
+    else panel.style.removeProperty(`--${key}`);
+  }
+  panel.className = `panel ${kit.pattern ?? ""}`;
 }
 
 function showForecast() {
   const home = $("home").value, away = $("away").value;
   const probs = data.matchups[home][away];
-  const pct = percents(probs), top = topIndex(probs);
-  const labels = [`${home} win`, "Draw", `${away} win`];
+  const pct = percents(probs);
+  const teams = [home, null, away];
 
-  document.querySelectorAll(".outcome").forEach((node, i) => {
-    node.style.setProperty("--p", probs[i]);
-    node.classList.toggle("top", i === top);
-    node.querySelector(".box").replaceChildren(el("span", {}, String(pct[i]), el("small", { textContent: "%" })));
-    node.querySelector("p").textContent = labels[i];
+  document.querySelectorAll(".panel").forEach((panel, i) => {
+    dress(panel, teams[i]);
+    panel.style.setProperty("--p", probs[i]);
+    panel.querySelector(".who").textContent = teams[i] ? `${teams[i]} win` : "Draw";
+    panel.querySelector(".chance").replaceChildren(String(pct[i]), el("small", { textContent: "%" }));
   });
+  $("home-shirt").replaceChildren(shirt(home));
+  $("away-shirt").replaceChildren(shirt(away));
 
   const reverse = percents(data.matchups[away][home]);
   document.querySelector(".reading").textContent =
     `${ratingNote(home, away)} With the venues swapped, ${fullName(home)}’s chance of winning goes from ${pct[0]}% to ${reverse[2]}%.${favoriteNote(probs)}`;
 
+  // Home on the left, away on the right, the better number marked.
   const H = data.teams[home], A = data.teams[away];
   const facts = [
-    ["Elo rating", H.elo, A.elo],
-    ["Points per game", H.form[0].toFixed(1), A.form[0].toFixed(1)],
-    ["Goals scored per game", H.form[1].toFixed(1), A.form[1].toFixed(1)],
-    ["Goals conceded per game", H.form[2].toFixed(1), A.form[2].toFixed(1)],
+    ["Elo rating", H.elo, A.elo, 0, 1],
+    ["Points per game", H.form[0], A.form[0], 1, 1],
+    ["Goals scored per game", H.form[1], A.form[1], 1, 1],
+    ["Goals conceded per game", H.form[2], A.form[2], 1, -1],
   ];
   document.querySelector(".facts").replaceChildren(
-    el("thead", {}, el("tr", {},
-      el("th", { scope: "col", textContent: "Main inputs" }),
+    el("caption", { className: "visually-hidden", textContent: "Main inputs to the forecast" }),
+    el("thead", { className: "visually-hidden" }, el("tr", {},
       el("th", { scope: "col", textContent: home }),
+      el("th", { scope: "col", textContent: "Input" }),
       el("th", { scope: "col", textContent: away }))),
-    el("tbody", {}, ...facts.map(([name, h, a]) => el("tr", {},
+    el("tbody", {}, ...facts.map(([name, h, a, digits, sign]) => el("tr", {},
+      el("td", { className: (h - a) * sign > 0 ? "better" : "", textContent: h.toFixed(digits) }),
       el("th", { scope: "row", textContent: name }),
-      el("td", { textContent: h }), el("td", { textContent: a })))));
+      el("td", { className: (a - h) * sign > 0 ? "better" : "", textContent: a.toFixed(digits) })))));
 
   history.replaceState(null, "", `?${new URLSearchParams({ home, away })}`);
 }
@@ -170,11 +189,13 @@ function pickCells(probs, result) {
 
 function matchRow(m) {
   const date = new Date(m.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  const side = (team, goals, won) => el("span", { className: won ? "side won" : "side", textContent: `${team} ${goals}` });
+  const side = (team, goals, won) =>
+    el("span", { className: won ? "side won" : "side" }, shirt(team), `${team} `, el("b", { textContent: goals }));
   return el("tr", {},
     el("th", { scope: "row" },
-      side(m.home, m.score[0], m.result === "H"), ", ",
-      side(m.away, m.score[1], m.result === "A"),
+      el("span", { className: "sides" },
+        side(m.home, m.score[0], m.result === "H"),
+        side(m.away, m.score[1], m.result === "A")),
       el("time", { dateTime: m.date, textContent: date })),
     ...pickCells(m.model, m.result),
     el("td", { className: "gap" }),
@@ -196,9 +217,9 @@ function showSeason() {
   const name = $("season-filter").value;
   season = data.seasons[name];
   const learned = `The model used here learned only from seasons up to ${season.trained_through}.`;
-  $("season-note").textContent = name === data.season
+  $("season-note").replaceChildren(...withSeasons(name === data.season
     ? `${season.replay.length} matches so far. ${learned} I worked these forecasts out afterwards, but each one uses only results from before that match. It’s still a small sample, so the gap to the bookmaker could easily change.`
-    : `A full season of ${season.replay.length} matches. ${learned} The bookmaker is a tough benchmark, and it came out slightly ahead.`;
+    : `A full season of ${season.replay.length} matches. ${learned} The bookmaker is a tough benchmark, and it came out slightly ahead.`));
   showSummary();
 
   const teams = [...new Set(season.replay.map((m) => m.home))].sort((a, b) => fullName(a).localeCompare(fullName(b)));
