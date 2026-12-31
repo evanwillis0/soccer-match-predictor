@@ -16,14 +16,13 @@
 </head>
 <body>
 <header class="masthead">
-  <a class="name" href="./">Premier League Match Predictor</a>
+  <h1>Premier League Match Predictor</h1>
   <a href="https://github.com/evanwillis0/soccer-match-predictor">Code on GitHub</a>
 </header>
 
 <main>
   <section class="intro">
-    <h1>Pick two teams. Who wins?</h1>
-    <p>This model learned from nine seasons of Premier League results. It never sees betting odds, so I could test it against the bookmaker.</p>
+    <p>Pick two teams to see each side’s chance of winning. The model learned from ten seasons of results, 2016-17 to 2025-26, and follows this season’s results as they come in. It never sees betting odds, so I could test it against the bookmaker.</p>
   </section>
 
   <section class="coupon" aria-label="Match prediction">
@@ -46,8 +45,14 @@
   </section>
 
   <section class="season" aria-labelledby="season-title">
-    <h2 id="season-title">Tested on a season it had never seen</h2>
-    <p>The model was finished using matches up to May 2025, then made to predict all 380 games of 2025-26. The bookmaker is a tough benchmark, and it still came out slightly ahead.</p>
+    <h2 id="season-title">How it compares with the bookmaker</h2>
+    <div class="filters">
+      <div class="field">
+        <label for="season-filter">Season</label>
+        <select id="season-filter" disabled></select>
+      </div>
+    </div>
+    <p id="season-note"></p>
     <div class="table-wrap">
       <table class="scores">
         <thead><tr><th scope="col">Forecast</th><th scope="col">Correct picks</th><th scope="col">Log loss</th></tr></thead>
@@ -56,7 +61,7 @@
     </div>
     <p class="fine">Log loss scores the whole set of percentages and punishes confident mistakes. Lower is better. “Always the same guess” gives every match the historical average outcome rates.</p>
 
-    <h3>Replay the season</h3>
+    <h3>Match by match</h3>
     <div class="filters">
       <div class="field">
         <label for="team-filter">Team</label>
@@ -65,7 +70,7 @@
       <div class="field">
         <label for="view-filter">Matches</label>
         <select id="view-filter" disabled>
-          <option value="date">In date order</option>
+          <option value="date">Newest first</option>
           <option value="disagree">Model and bookmaker disagreed</option>
           <option value="shock">Model’s worst misses first</option>
         </select>
@@ -73,7 +78,7 @@
     </div>
     <p id="replay-count" class="count" aria-live="polite"></p>
     <table class="replay" id="replay" hidden>
-      <caption class="visually-hidden">Model and bookmaker forecasts for each 2025-26 match, in percent</caption>
+      <caption class="visually-hidden">Model and bookmaker forecasts for each match, in percent</caption>
       <colgroup><col><col span="3" class="c"><col class="gap"><col span="3" class="c"></colgroup>
       <thead>
         <tr><td></td><th colspan="3" scope="colgroup">Model</th><td class="gap"></td><th colspan="3" scope="colgroup">Bookmaker</th></tr>
@@ -93,7 +98,7 @@
   <section class="about">
     <h2>How it works</h2>
     <p>Every team carries an Elo rating that moves after each match: beating a strong side earns more than beating a weak one. A logistic regression turns the two ratings, recent form, rest days and past meetings into three probabilities. Everything it uses was known before kickoff.</p>
-    <p>I compared it with a random forest and XGBoost, which fit the past better and predicted the next season worse. The <a href="https://github.com/evanwillis0/soccer-match-predictor#readme">README</a> covers those results, the experiments that didn’t work and the known weak spots.</p>
+    <p>I compared it with a random forest and XGBoost, which fit past seasons more closely but didn’t predict new ones any better. The <a href="https://github.com/evanwillis0/soccer-match-predictor#readme">README</a> covers those results, the experiments that didn’t work and the known weak spots.</p>
     <p>The same predictions are available from a <a href="https://github.com/evanwillis0/soccer-match-predictor/blob/main/app/api.py">FastAPI service</a> in the repo, which can also predict a match as of a past date.</p>
   </section>
 </main>

@@ -3,7 +3,7 @@ Prediction API.
 
     uvicorn app.api:app --reload      # then open http://127.0.0.1:8000/docs
 
-Needs data/processed/matches.csv and models/best_model.pkl, which are built by
+Needs data/processed/matches.csv and models/live_model.pkl, which are built by
 `python -m src.data.clean_data` and `python -m src.models.train`.
 """
 
@@ -59,8 +59,8 @@ def teams(date: Date | None = None) -> dict:
 def predict(home_team: str, away_team: str, date: Date | None = None) -> Prediction:
     """
     Predict one fixture using only matches played before `date`. The model
-    itself is not retrained: it was fit on 2016-17 to 2024-25, so forecasts for
-    dates inside those seasons are not out-of-sample.
+    itself is not retrained: it was fit on 2016-17 to 2025-26, so only forecasts
+    for 2026-27 on are out-of-sample.
     """
     matches, bundle = resources()
     try:

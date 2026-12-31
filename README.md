@@ -1,7 +1,8 @@
 # Soccer Match Outcome Predictor
 
 **[Try the live demo](https://evanwillis0.github.io/soccer-match-predictor/)**: pick two
-teams for a prediction, or replay the 2025-26 season against the bookmaker.
+teams from the current season for a prediction, or go through past forecasts match by
+match against the bookmaker.
 
 Predicts English Premier League results (home win, draw or away win) from past
 results alone, and measures the predictions against bookmaker odds.
@@ -38,15 +39,19 @@ using that season.
 | Model | Accuracy | Log loss | Gap closed |
 |---|---|---|---|
 | Baseline (historical outcome rates) | 42.6% | 1.0851 | 0% |
-| XGBoost | 46.3% | 1.0505 | 52% |
-| Random forest | 47.6% | 1.0420 | 65% |
+| XGBoost | 48.9% | 1.0585 | 40% |
 | **Logistic regression (selected)** | **48.4%** | **1.0384** | **70%** |
+| Random forest | 47.4% | 1.0377 | 71% |
 | Market (Bet365 odds) | 48.9% | 1.0185 | 100% |
 
 **Log loss** is the main metric (lower is better). It scores the whole probability
 forecast and punishes confident mistakes, while accuracy only looks at the top
 pick. **Gap closed** is how far a model gets from the baseline's log loss to the
 market's.
+
+Logistic regression was selected because it had the best log loss on the validation
+season. The random forest finished level with it here, but choosing a model by its test
+score would make that score meaningless, so the selection stands.
 
 ### Is that difference real?
 
@@ -57,13 +62,29 @@ bootstrap over matches. Negative means logistic regression is better.
 |---|---|---|
 | Baseline | −0.047 (−0.087 to −0.005) | −0.079 (−0.095 to −0.061) |
 | Market | +0.020 (−0.001 to +0.041) | +0.024 (+0.016 to +0.032) |
-| Random forest | −0.004 (−0.020 to +0.013) | −0.007 (−0.014 to +0.001) |
-| XGBoost | −0.012 (−0.027 to +0.004) | −0.011 (−0.019 to −0.004) |
+| Random forest | +0.001 (−0.016 to +0.017) | −0.006 (−0.013 to +0.002) |
+| XGBoost | −0.020 (−0.038 to −0.002) | −0.019 (−0.027 to −0.010) |
 
 The test season alone can't separate the model from the market. The walk-forward
 check can: it repeats the experiment for every season from 2019-20 on, always
 training on earlier seasons only, and there the market is clearly better. It also
 shows logistic regression clearly beating XGBoost, but not random forest.
+
+### This season: 2026-27 so far
+
+For live predictions, the selected model is refit with 2025-26 added to its training
+data, using the same settings. That makes 2025-26 useless as a test of the live model,
+so its only fair test is 2026-27. After 170 matches (to 27 December 2026):
+
+| Model | Accuracy | Log loss |
+|---|---|---|
+| Baseline | 42.4% | 1.0915 |
+| **Live model** | **46.5%** | **1.0356** |
+| Market (Bet365 odds) | 48.2% | 1.0307 |
+
+These forecasts were computed after the matches, but each uses only results from before
+kickoff. The 0.005 gap to the market has a 95% interval of −0.022 to +0.033, so half a
+season can't show whether the model is catching up.
 
 ## What I learned
 
@@ -84,14 +105,15 @@ Across the seven walk-forward seasons, Elo alone is slightly ahead (0.988 vs
 signal by themselves, but it is signal Elo already has.
 
 **2. More flexible models overfit.** The tree models fit the training seasons far
-better and the next season worse. With about 3,000 matches and noisy outcomes,
-the simplest model generalized best.
+better and the next season worse. With about 3,000 matches and noisy outcomes, the
+extra flexibility didn't pay off: over the walk-forward seasons, logistic regression
+clearly beat XGBoost and was level with the random forest.
 
 | Model | Training log loss | Validation log loss |
 |---|---|---|
 | Logistic regression | 0.957 | 0.983 |
-| Random forest | 0.866 | 0.993 |
-| XGBoost | 0.901 | 0.989 |
+| Random forest | 0.911 | 0.996 |
+| XGBoost | 0.849 | 0.989 |
 
 **3. The model is overconfident about strong favorites.** When it says about 75%,
 the outcome happens 69% of the time; at 84%, it's 77%. The market is closer to
@@ -119,8 +141,8 @@ most between evenly matched teams. I trained each model with and without
 | Model | Close matches (169) | Lopsided matches (211) |
 |---|---|---|
 | Logistic regression | +0.003 (−0.002 to +0.007) | −0.001 (−0.003 to +0.002) |
-| Random forest | −0.001 (−0.010 to +0.008) | −0.006 (−0.014 to +0.002) |
-| XGBoost | +0.005 (−0.003 to +0.013) | −0.001 (−0.007 to +0.007) |
+| Random forest | −0.002 (−0.008 to +0.004) | −0.000 (−0.006 to +0.006) |
+| XGBoost | +0.003 (−0.010 to +0.015) | −0.003 (−0.013 to +0.006) |
 
 Every interval includes zero. The likely reason is that recent meetings mostly
 repeat what Elo already knows, and five games are too few to add more. This is one
@@ -137,14 +159,15 @@ flowchart LR
     E --> F[Tune and select on 2024-25]
     F --> G[Test on 2025-26]
     D -->|benchmark only| G
-    G --> H[Demo site and API]
+    G --> H[Refit with 2025-26<br/>for the demo and API]
 ```
 
 ### Data
 
 Match results and Bet365 odds come from
 [football-data.co.uk](https://www.football-data.co.uk): 10 modeled seasons
-(2016-17 to 2025-26, 3,800 matches), plus 2015-16 as a warm-up. Checks in the EDA
+(2016-17 to 2025-26, 3,800 matches), plus 2015-16 as a warm-up and 2026-27 so far for
+live predictions. Checks in the EDA
 notebook found no missing values or duplicates, 380 matches and 20 teams in every
 season, and results that agree with the goals in every row.
 
@@ -182,9 +205,10 @@ beating a weaker one.
 **The [demo site](https://evanwillis0.github.io/soccer-match-predictor/) is static.**
 There are only 380 possible pairings of 20 teams, so `src/models/export_site.py`
 predicts them all ahead of time and the page looks them up. It loads immediately,
-costs nothing to host and can't go down with a server. It uses the same model that
-was scored on 2025-26, not one retrained on that season. Ratings and form are as of
-May 2026.
+costs nothing to host and can't go down with a server. Predictions use the live model
+and each team's rating and form after its latest match in the data. The 2025-26 history
+uses the older model that was tested on that season, so no forecast shown comes from a
+model that had already seen the result.
 
 **The API** (`app/api.py`, FastAPI) computes predictions on request and runs locally:
 
@@ -194,13 +218,13 @@ curl "http://127.0.0.1:8000/predict?home_team=Arsenal&away_team=Chelsea&date=202
 ```
 
 With a `date`, it uses only matches played before that day. The model isn't
-retrained, so dates before 2025-26 fall inside its training data.
+retrained, so dates before 2026-27 fall inside its training data.
 
 **Both reuse the training features.** A fixture is added to the match table as a
 placeholder row and run through the same `build_feature_table()` used in training.
 Tests check that a past match gets exactly the features it had in the training table,
 that changing later results can't change a prediction, and that the site's data still
-matches the model.
+matches the models.
 
 ## Design decisions
 
@@ -307,11 +331,22 @@ python -m src.data.clean_data        # build data/processed/matches.csv
 python -m src.models.train           # tune, compare, test, save the best model
 python -m src.models.analysis        # intervals, walk-forward, ablation, figures
 python -m src.models.export_site     # refresh the demo site's data
-python -m pytest                     # 37 tests
+python -m pytest                     # 39 tests
 ```
 
+To bring the predictions up to date during the season:
+
+```bash
+python -m src.data.download_data --seasons 2627 --refresh
+python -m src.data.clean_data
+python -m src.models.export_site
+```
+
+This updates ratings, form and the season's record. The model itself isn't retrained
+mid-season.
+
 `train` and `analysis` run in under a minute and print the results tables above. The
-Elo search is in `notebooks/02_elo_tuning.ipynb`. To refresh the raw data, run `python -m src.data.download_data`.
+Elo search is in `notebooks/02_elo_tuning.ipynb`.
 
 On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 

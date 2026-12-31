@@ -7,10 +7,12 @@ only looks numbers up.
 
 Contents:
     matchups  every home/away pairing of the latest season's teams, one week
-              after the last match in the data
-    replay    every 2025-26 test match: the model's forecast, the bookmaker's
-              and the real score
-    summary   test-season metrics for the model, the market and the baseline
+              after the last match in the data, from the live model
+    seasons   past forecasts for two seasons, each from a model that never
+              trained on that season: 2026-27 so far (live model) and 2025-26
+              (the model tested in train.py). Each has a match list with the
+              model's forecast, the bookmaker's and the real score, plus
+              metrics for the model, the market and the baseline.
 
 Usage (after src.models.train):
     python -m src.models.export_site
@@ -31,7 +33,14 @@ from src.models.predict import (
     season_on,
     teams_in_season,
 )
-from src.models.train import PROJECT_ROOT, TEST_SEASON, majority_probs, market_probs
+from src.models.train import (
+    LIVE_MODEL_PATH,
+    MODEL_PATH,
+    PROJECT_ROOT,
+    TEST_SEASON,
+    majority_probs,
+    market_probs,
+)
 
 SITE_DATA_PATH = PROJECT_ROOT / "docs" / "data.json"
 
@@ -62,13 +71,12 @@ def build_matchups(matches: pd.DataFrame, bundle: dict) -> dict:
             "teams": teams, "matchups": matchups}
 
 
-def build_replay(matches: pd.DataFrame, bundle: dict) -> dict:
-    """The test season, match by match, exactly as it was scored in train.py."""
-    table = build_feature_table(matches)
+def build_replay(matches: pd.DataFrame, table: pd.DataFrame, bundle: dict, season: str) -> dict:
+    """Forecasts for one season, match by match, from a model that never trained on it."""
+    if season in bundle["trained_on"]:
+        raise ValueError(f"This model was trained on {season}, so it can't be replayed honestly")
     trained = table[table["season"].isin(bundle["trained_on"])]
-    test = table[table["season"] == TEST_SEASON]
-    if TEST_SEASON in bundle["trained_on"]:
-        raise ValueError(f"The saved model was trained on {TEST_SEASON}, so it can't be replayed honestly")
+    test = table[table["season"] == season]
 
     y = encode_result(test["result"])
     forecasts = {"model": predict_probs(bundle["model"], test[bundle["features"]]),
@@ -90,16 +98,23 @@ def build_replay(matches: pd.DataFrame, bundle: dict) -> dict:
          "model": rounded(model), "market": rounded(market)}
         for r, model, market in zip(rows.itertuples(), forecasts["model"], forecasts["market"])
     ]
-    return {"test_season": TEST_SEASON, "summary": summary, "replay": replay}
+    return {"trained_through": bundle["trained_on"][-1], "summary": summary, "replay": replay}
 
 
 def main() -> None:
-    matches, bundle = load_matches(), load_model()
-    data = {**build_matchups(matches, bundle), **build_replay(matches, bundle)}
+    matches = load_matches()
+    table = build_feature_table(matches)
+    live, tested = load_model(LIVE_MODEL_PATH), load_model(MODEL_PATH)
+    data = build_matchups(matches, live)
+    data["seasons"] = {
+        data["season"]: build_replay(matches, table, live, data["season"]),
+        TEST_SEASON: build_replay(matches, table, tested, TEST_SEASON),
+    }
     SITE_DATA_PATH.write_text(json.dumps(data, separators=(",", ":")) + "\n")
     print(f"Wrote {SITE_DATA_PATH.relative_to(PROJECT_ROOT)} "
-          f"({SITE_DATA_PATH.stat().st_size / 1024:.0f} KB, {len(data['replay'])} replayed matches)")
-    print(json.dumps(data["summary"], indent=2))
+          f"({SITE_DATA_PATH.stat().st_size / 1024:.0f} KB, results to {data['data_through']})")
+    for season, replay in data["seasons"].items():
+        print(f"\n{season} ({len(replay['replay'])} matches)\n{pd.DataFrame(replay['summary']).T}")
 
 
 if __name__ == "__main__":

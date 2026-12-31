@@ -20,7 +20,10 @@ Pipeline:
        broken down by Elo gap (see README "Hypotheses to test").
     4. Final test: the chosen settings are refit on train + validation and
        scored once on 2025-26. The best model by validation log loss is saved
-       to models/best_model.pkl for the app.
+       to models/best_model.pkl, so the test results can be reproduced.
+    5. Live model: the same family and settings, refit with 2025-26 included,
+       saved to models/live_model.pkl for predicting 2026-27. Nothing is chosen
+       at this step, and its only fair test is matches from 2026-27 on.
 
 Usage:
     python -m src.models.train
@@ -55,6 +58,7 @@ from src.models.evaluate import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MATCHES_PATH = PROJECT_ROOT / "data" / "processed" / "matches.csv"
 MODEL_PATH = PROJECT_ROOT / "models" / "best_model.pkl"
+LIVE_MODEL_PATH = PROJECT_ROOT / "models" / "live_model.pkl"
 
 TRAIN_SEASONS = (
     "2016-17", "2017-18", "2018-19", "2019-20",
@@ -180,6 +184,14 @@ def logistic_coefficients(model) -> pd.DataFrame:
     return pd.DataFrame(lr.coef_.T, index=FEATURE_COLUMNS, columns=[f"coef {LABELS[c]}" for c in lr.classes_])
 
 
+def fit_bundle(table: pd.DataFrame, name: str, params: dict, seasons: list[str]) -> dict:
+    """Fit one model on the given seasons and package it with what's needed to use it."""
+    rows = table[table["season"].isin(seasons)]
+    model = make_model(name, **params).fit(rows[FEATURE_COLUMNS], encode_result(rows["result"]))
+    return {"model": model, "name": name, "params": params, "features": FEATURE_COLUMNS,
+            "labels": LABELS, "trained_on": list(seasons)}
+
+
 def main() -> None:
     pd.set_option("display.width", 120)
     pd.set_option("display.float_format", "{:.4f}".format)
@@ -237,15 +249,12 @@ def main() -> None:
     print(f"\nConfusion matrix, {best_name} on test:\n{confusion_table(test_preds[best_name], y_test)}")
     print(f"\nConfusion matrix, market on test:\n{confusion_table(test_preds['Market (bookmaker odds)'], y_test)}")
 
-    # --- 5. Save the chosen model for the app -------------------------------
+    # --- 5. Save the tested model, and refit it with the test season to go live
     MODEL_PATH.parent.mkdir(exist_ok=True)
-    joblib.dump(
-        {"model": final[best_name], "name": best_name, "params": best_params[best_name],
-         "features": FEATURE_COLUMNS, "labels": LABELS,
-         "trained_on": list(TRAIN_SEASONS) + [VAL_SEASON]},
-        MODEL_PATH,
-    )
-    print(f"\nSaved {best_name} to {MODEL_PATH.relative_to(PROJECT_ROOT)}")
+    tested_seasons = [*TRAIN_SEASONS, VAL_SEASON]
+    for path, seasons in [(MODEL_PATH, tested_seasons), (LIVE_MODEL_PATH, [*tested_seasons, TEST_SEASON])]:
+        joblib.dump(fit_bundle(table, best_name, best_params[best_name], seasons), path)
+        print(f"\nSaved {best_name} (trained on {seasons[0]} to {seasons[-1]}) to {path.relative_to(PROJECT_ROOT)}")
 
 
 if __name__ == "__main__":
